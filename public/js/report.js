@@ -18,7 +18,6 @@
   let overviewTextForCopy = '';
 
   $('#disclaimer-text').textContent = U.DISCLAIMER_TEXT;
-  U.ensureDisclaimer();
 
   /* ================= 通用小组件 ================= */
 

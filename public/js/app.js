@@ -16,7 +16,6 @@
   let reqSeq = 0;
 
   $('#disclaimer-text').textContent = U.DISCLAIMER_TEXT;
-  U.ensureDisclaimer();
 
   function depth() {
     const checked = document.querySelector('input[name="depth"]:checked');

@@ -5,49 +5,43 @@
    ========================================================= */
 
 :root {
-  --c-bg: #f5f6f8;
-  --c-surface: #ffffff;
-  --c-surface-2: #fafbfc;
-  --c-border: #e6e8eb;
-  --c-border-strong: #d4d8dd;
-  --c-text: #1a1d21;
-  --c-text-2: #5b6470;
-  --c-text-3: #8b939e;
-  --c-brand: #1f5eff;
-  --c-brand-weak: #eaf0ff;
-  /* A 股习惯：红涨绿跌 */
-  --c-up: #e0342b;
-  --c-down: #12a06a;
-  --c-warn: #e8912a;
-  --c-risk-red: #e0342b;
-  --c-risk-yellow: #e8912a;
-  --c-risk-green: #12a06a;
+  /* ===== 默认赛博朋克主题 ===== */
+  --font-mono: ui-monospace, 'SF Mono', 'Cascadia Code', 'Roboto Mono', Menlo, Consolas, monospace;
+
+  --c-bg: #05070d;
+  --c-surface: #0b0f17;
+  --c-surface-2: #111726;
+  --c-border: #1b2740;
+  --c-border-strong: #2bd6ff;
+
+  --c-text: #e6f1ff;
+  --c-text-2: #8ea3c4;
+  --c-text-3: #5b6e91;
+
+  /* 霓虹主色（青 / 品红） */
+  --c-brand: #00eaff;
+  --c-brand-2: #ff2e9a;
+  --c-brand-weak: rgba(0, 234, 255, 0.10);
+
+  /* A 股习惯：红涨绿跌（霓虹化） */
+  --c-up: #ff2e6e;
+  --c-down: #00ff9d;
+  --c-warn: #ffcc00;
+  --c-risk-red: #ff2e6e;
+  --c-risk-yellow: #ffcc00;
+  --c-risk-green: #00ff9d;
+
+  /* 霓虹光晕 */
+  --glow-cyan: 0 0 12px rgba(0, 234, 255, 0.45);
+  --glow-magenta: 0 0 12px rgba(255, 46, 154, 0.45);
+  --glow-soft: 0 0 18px rgba(0, 234, 255, 0.18);
 
   --r-sm: 6px;
   --r-md: 10px;
   --r-lg: 14px;
   --sp: 12px;
-  --shadow-1: 0 1px 2px rgba(16, 24, 40, 0.04), 0 1px 3px rgba(16, 24, 40, 0.06);
-  --shadow-2: 0 4px 16px rgba(16, 24, 40, 0.08);
   --maxw: 1440px;
   --safe-b: env(safe-area-inset-bottom, 0px);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --c-bg: #14161a;
-    --c-surface: #1c1f24;
-    --c-surface-2: #22262c;
-    --c-border: #2c3138;
-    --c-border-strong: #3a4048;
-    --c-text: #e8eaed;
-    --c-text-2: #a8b0ba;
-    --c-text-3: #7a828d;
-    --c-brand: #5b8bff;
-    --c-brand-weak: #1e2740;
-    --shadow-1: none;
-    --shadow-2: 0 4px 16px rgba(0, 0, 0, 0.4);
-  }
 }
 
 * { box-sizing: border-box; }
@@ -63,7 +57,15 @@ body {
   font: 14px/1.6 -apple-system, BlinkMacSystemFont, 'Segoe UI','PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', sans-serif;
   color: var(--c-text);
-  background: var(--c-bg);
+  background-color: var(--c-bg);
+  /* 赛博朋克：径向辉光 + 网格底纹 */
+  background-image:
+    radial-gradient(circle at 50% -15%, rgba(0, 234, 255, 0.10), transparent 55%),
+    radial-gradient(circle at 100% 0%, rgba(255, 46, 154, 0.07), transparent 45%),
+    linear-gradient(rgba(43, 214, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(43, 214, 255, 0.045) 1px, transparent 1px);
+  background-size: 100% 100%, 100% 100%, 36px 36px, 36px 36px;
+  background-attachment: fixed;
   padding-bottom: calc(72px + var(--safe-b)); /* 预留移动端底部操作栏 */
 }
 
@@ -982,3 +984,179 @@ table.data tr.self td:first-child { background: var(--c-brand-weak); }
   * { animation: none !important; transition: none !important; }
   html { scroll-behavior: auto; }
 }
+
+/* =========================================================
+   赛博朋克增强（默认风格）
+   ========================================================= */
+
+/* 标题 / 编号：科技等宽 + 霓虹辉光 */
+.hero h1,
+.block__title,
+.section-title,
+.modal__title,
+.logo {
+  font-family: var(--font-mono);
+  letter-spacing: 0.5px;
+}
+.hero h1 { text-shadow: 0 0 18px rgba(0, 234, 255, 0.35); }
+.block__title,
+.section-title {
+  color: #fff;
+  text-shadow: 0 0 14px rgba(0, 234, 255, 0.30);
+}
+
+/* 关键数字霓虹 */
+.block__score b,
+.gauge__value,
+.mod__score,
+.sb__price,
+.sb__chg {
+  font-family: var(--font-mono);
+  color: var(--c-brand);
+  text-shadow: 0 0 12px rgba(0, 234, 255, 0.45);
+}
+
+/* 顶栏 / 信息条：毛玻璃 + 霓虹底线 */
+.topbar,
+.stickybar {
+  background: rgba(8, 12, 20, 0.72);
+  border-bottom: 1px solid rgba(0, 234, 255, 0.35);
+  box-shadow: 0 1px 0 rgba(0, 234, 255, 0.12), 0 6px 24px rgba(0, 0, 0, 0.55);
+}
+.navtabs {
+  background: rgba(8, 12, 20, 0.72);
+  border-bottom: 1px solid rgba(0, 234, 255, 0.22);
+}
+
+/* Logo 霓虹标 */
+.logo__mark {
+  background: linear-gradient(135deg, var(--c-brand), var(--c-brand-2));
+  box-shadow: 0 0 14px rgba(0, 234, 255, 0.6);
+}
+
+/* 按钮霓虹 */
+.btn-primary {
+  background: linear-gradient(135deg, var(--c-brand), var(--c-brand-2));
+  color: #03060c;
+  font-weight: 700;
+  border: 0;
+  box-shadow: 0 0 14px rgba(0, 234, 255, 0.45);
+  transition: transform 0.12s, box-shadow 0.2s;
+}
+.btn-primary:hover { box-shadow: 0 0 22px rgba(0, 234, 255, 0.7); transform: translateY(-1px); }
+.btn-primary:disabled { box-shadow: none; }
+.btn-ghost {
+  background: rgba(0, 234, 255, 0.04);
+  color: var(--c-brand);
+  border: 1px solid rgba(0, 234, 255, 0.5);
+  box-shadow: inset 0 0 12px rgba(0, 234, 255, 0.08);
+}
+.btn-ghost:hover { background: rgba(0, 234, 255, 0.10); box-shadow: inset 0 0 16px rgba(0, 234, 255, 0.18); }
+
+/* 卡片 / 板块：霓虹边框 + 深空辉光 */
+.card,
+.block__head,
+.block__body,
+.hot-item,
+.suggest__item,
+.pc,
+.mod,
+.gauge,
+.finding,
+.footer,
+.modal__panel,
+.sidenav,
+.table-scroll {
+  border-color: rgba(0, 234, 255, 0.18) !important;
+}
+.card,
+.block__body,
+.footer,
+.modal__panel,
+.sidenav,
+.progress {
+  box-shadow: 0 0 0 1px rgba(0, 234, 255, 0.06), 0 8px 30px rgba(0, 0, 0, 0.55);
+}
+.block__head {
+  border-bottom: 0 !important;
+  position: relative;
+}
+.block__body {
+  border-top: 1px solid rgba(0, 234, 255, 0.18) !important;
+}
+
+/* 板块头部：赛博切角装饰 */
+.block__head::before {
+  content: '';
+  position: absolute;
+  top: -1px;
+  left: -1px;
+  width: 0;
+  height: 0;
+  border-top: 12px solid var(--c-brand);
+  border-right: 12px solid transparent;
+  filter: drop-shadow(0 0 6px rgba(0, 234, 255, 0.7));
+}
+
+/* 板块编号霓虹牌 */
+.block__num {
+  background: linear-gradient(135deg, var(--c-brand), var(--c-brand-2));
+  color: #03060c;
+  box-shadow: 0 0 10px rgba(0, 234, 255, 0.5);
+}
+
+/* 悬浮辉光 */
+.card:hover,
+.hot-item:hover,
+.mod:hover,
+.finding:hover {
+  box-shadow: 0 0 18px rgba(0, 234, 255, 0.25), 0 8px 30px rgba(0, 0, 0, 0.55);
+  border-color: rgba(0, 234, 255, 0.4) !important;
+}
+
+/* 导航 / 步骤激活态霓虹 */
+.navtab.active,
+.sidenav__item.active,
+.pstep.active {
+  color: var(--c-brand);
+  border-color: rgba(0, 234, 255, 0.5);
+  box-shadow: inset 0 0 14px rgba(0, 234, 255, 0.15);
+  text-shadow: 0 0 10px rgba(0, 234, 255, 0.5);
+}
+.navtab.active,
+.sidenav__item.active { background: var(--c-brand-weak); }
+.pstep.active { background: var(--c-brand-weak); border-color: var(--c-brand); }
+.pstep.done { border-color: var(--c-risk-green); color: var(--c-risk-green); }
+
+/* 进度条霓虹 */
+.progress__bar i {
+  background: linear-gradient(90deg, var(--c-brand), var(--c-brand-2));
+  box-shadow: 0 0 12px rgba(0, 234, 255, 0.6);
+}
+
+/* 搜索框霓虹 */
+.searchbox__field {
+  border: 1.5px solid rgba(0, 234, 255, 0.35);
+  background: rgba(0, 234, 255, 0.04);
+  box-shadow: inset 0 0 14px rgba(0, 234, 255, 0.06);
+}
+.searchbox__field:focus-within {
+  border-color: var(--c-brand);
+  box-shadow: 0 0 16px rgba(0, 234, 255, 0.4), inset 0 0 14px rgba(0, 234, 255, 0.08);
+}
+
+/* 表格霓虹 */
+table.data tr.self td { background: rgba(0, 234, 255, 0.12); }
+table.data tr.self td:first-child { background: rgba(0, 234, 255, 0.18); }
+
+/* 链接霓虹 */
+a { color: var(--c-brand); text-shadow: 0 0 8px rgba(0, 234, 255, 0.3); }
+
+/* 霓虹滚动条 */
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: var(--c-bg); }
+::-webkit-scrollbar-thumb {
+  background: linear-gradient(var(--c-brand), var(--c-brand-2));
+  border-radius: 6px;
+}
+
