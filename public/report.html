@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f5eff">
+<meta name="description" content="AI 四板块股票分析报告：总览、是不是一门好生意、是不是个好价格、风险排雷。内容由AI 生成，不构成投资建议。">
+<title>分析报告 · 股票分析平台</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+<!-- 标的信息条：移动端压缩为吸顶细条，桌面端附带操作按钮 -->
+<div class="stickybar">
+  <div class="stickybar__inner">
+    <a class="topbar__link" href="index.html" style="padding-left:0" aria-label="返回首页">←</a>
+    <div>
+      <div class="sb__name" id="sb-name">加载中…</div>
+      <div class="sb__code" id="sb-code"></div>
+    </div>
+    <span class="sb__spacer"></span>
+    <div style="text-align:right">
+      <div class="sb__price" id="sb-price">—</div>
+      <div class="sb__chg" id="sb-chg"></div>
+    </div>
+    <div class="sb__actions">
+      <button class="btn-ghost" id="btn-copy" type="button">复制总览</button>
+      <button class="btn-ghost" id="btn-share" type="button">分享</button>
+      <button class="btn-primary" id="btn-reanalyze" type="button">重新分析</button>
+    </div>
+  </div>
+</div>
+
+<!-- 四板块导航：移动端横向吸顶 Tab -->
+<nav class="navtabs" id="navtabs" aria-label="板块导航">
+  <div class="navtabs__inner">
+    <button class="navtab active" type="button" data-target="block-overview">总览</button>
+    <button class="navtab" type="button" data-target="block-good_business">好生意<span class="navtab__badge" id="tab-biz">—</span></button>
+    <button class="navtab" type="button" data-target="block-good_price">好价格<span class="navtab__badge" id="tab-price">—</span></button>
+    <button class="navtab" type="button" data-target="block-risk_scan">风险<i class="dot dot--unknown" id="tab-risk"></i></button>
+  </div>
+</nav>
+
+<main class="wrap">
+  <div class="report-layout">
+    <div>
+      <!-- 进度（分析中显示） -->
+      <section class="progress" id="progress">
+        <div class="progress__bar"><i id="progress-fill"></i></div>
+        <div class="progress__msg" id="progress-msg">正在初始化分析任务…</div>
+        <div class="progress__steps">
+          <span class="pstep" data-step="fetch">取数</span>
+          <span class="pstep" data-step="compute">指标计算与风险扫描</span>
+          <span class="pstep" data-step="model">三板块并行生成</span>
+          <span class="pstep" data-step="overview">总览汇总</span>
+        </div>
+      </section>
+
+      <!-- ① 总览：展示在最上方，但依赖其余三块，因此最后生成、骨架占位回填 -->
+      <section class="block" id="block-overview">
+        <div class="block__head">
+          <span class="block__num">01</span>
+          <div style="min-width:0">
+            <div class="block__title">总览</div>
+            <div class="block__sub" id="overview-sub">等待三个详情板块完成后生成…</div>
+          </div>
+        </div>
+        <div class="block__body" id="overview-body">
+          <div class="skeleton w80"></div>
+          <div class="skeleton w60"></div>
+          <div class="gauges">
+            <div class="gauge"><div class="gauge__label">公司质地</div><div class="gauge__value">—</div><div class="gauge__tag">待生成</div></div>
+            <div class="gauge"><div class="gauge__label">价格与时机</div><div class="gauge__value">—</div><div class="gauge__tag">待生成</div></div>
+            <div class="gauge"><div class="gauge__label">风险等级</div><div class="gauge__value">—</div><div class="gauge__tag">待生成</div></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ② 好生意 -->
+      <section class="block" id="block-good_business">
+        <div class="block__head">
+          <span class="block__num">02</span>
+          <div style="min-width:0">
+            <div class="block__title">是不是一门好生意</div>
+            <div class="block__sub" id="biz-sub">抛开股价，只看公司本身的经营与财务</div>
+          </div>
+          <div class="block__score"><b id="biz-score">—</b><span id="biz-tag">生成中</span></div>
+        </div>
+        <div class="block__body" id="biz-body">
+          <div class="skeleton w80"></div><div class="skeleton w60"></div><div class="skeleton w40"></div>
+        </div>
+      </section>
+
+      <!-- ③ 好价格 -->
+      <section class="block" id="block-good_price">
+        <div class="block__head">
+          <span class="block__num">03</span>
+          <div style="min-width:0">
+            <div class="block__title">是不是个好价格</div>
+            <div class="block__sub" id="price-sub">只看价位、位置、资金与消息，不评价公司好坏</div>
+          </div>
+          <div class="block__score"><b id="price-score">—</b><span id="price-tag">生成中</span></div>
+        </div>
+        <div class="block__body" id="price-body">
+          <div class="skeleton w80"></div><div class="skeleton w60"></div><div class="skeleton w40"></div>
+        </div>
+      </section>
+
+      <!-- ④ 风险排雷 -->
+      <section class="block" id="block-risk_scan">
+        <div class="block__head">
+          <span class="block__num">04</span>
+          <div style="min-width:0">
+            <div class="block__title">风险排雷</div>
+            <div class="block__sub" id="risk-sub">规则引擎扫描财务、系统性、舆论与流动性风险</div>
+          </div>
+          <div class="block__score"><b id="risk-level">—</b><span id="risk-tag">扫描中</span></div>
+        </div>
+        <div class="block__body" id="risk-body">
+          <div class="skeleton w80"></div><div class="skeleton w60"></div>
+        </div>
+      </section>
+
+      <footer class="footer" id="footer-meta">
+        <b>数据来源与免责声明</b>
+        <div id="meta-info" style="margin-top:6px"></div>
+        <div class="sources" id="meta-sources"></div>
+        <div style="margin-top:8px" id="disclaimer-text"></div>
+        <div style="margin-top:8px">
+          <span class="tag">AI 生成内容</span>
+          <span class="tag">不构成投资建议</span>
+          <a class="tag" href="rules.html">评分口径说明</a>
+        </div>
+      </footer>
+    </div>
+
+    <!-- 桌面端右侧：板块锚点导航（常驻显示三刻度） -->
+    <aside class="sidenav" id="sidenav" hidden>
+      <div class="sidenav__title">板块导航</div>
+      <button class="sidenav__item active" type="button" data-target="block-overview">
+        <span>01 总览</span>
+      </button>
+      <button class="sidenav__item" type="button" data-target="block-good_business">
+        <span>02 好生意</span><span class="sidenav__badge" id="nav-biz">—</span>
+      </button>
+      <button class="sidenav__item" type="button" data-target="block-good_price">
+        <span>03 好价格</span><span class="sidenav__badge" id="nav-price">—</span>
+      </button>
+      <button class="sidenav__item" type="button" data-target="block-risk_scan">
+        <span>04 风险排雷</span><i class="dot dot--unknown" id="nav-risk"></i>
+      </button>
+      <div class="sidenav__hint">快捷键：1/2/3/4 跳转板块，Esc 返回顶部</div>
+    </aside>
+  </div>
+</main>
+
+<!-- 移动端底部固定操作栏（安全区内） -->
+<div class="actionbar" id="actionbar">
+  <button class="btn-ghost" id="btn-copy-m" type="button">复制总览</button>
+  <button class="btn-ghost" id="btn-share-m" type="button">分享</button>
+  <button class="btn-primary" id="btn-reanalyze-m" type="button">重新分析</button>
+</div>
+
+<script src="js/common.js"></script>
+<script src="js/charts.js"></script>
+<script src="js/report.js"></script>
+</body>
+</html>

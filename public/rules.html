@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>评分口径与风险规则说明 · 股票分析平台</title>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar__inner">
+    <a class="topbar__link" href="index.html" style="padding-left:0">←</a>
+    <span class="logo">评分口径说明</span>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">这些分数是怎么来的</h2>
+    <p class="modal__text" id="statement">加载中…</p>
+    <p class="modal__text">
+      本平台<strong>不给单一综合总分</strong>，而是给出三个独立刻度：公司质地得分 B、价格与时机得分 P、风险等级。
+      原因是一个总分会把「好公司 + 贵价格」这类最需要被看见的矛盾抹平，也更容易被误当成买卖信号。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">象限定位</h2>
+    <div id="quadrant-info"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">好生意得分 B 的构成</h2>
+    <div class="table-scroll"><table class="data" id="biz-weights"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">好价格得分 P 的构成</h2>
+    <div class="table-scroll"><table class="data" id="price-weights"></table></div>
+    <p class="modal__text" style="margin-top:8px">
+      估值一律以「历史分位」表达而非绝对倍数——市盈率 30 倍对不同行业含义完全不同。
+      亏损公司不展示市盈率，自动切换为市净率/市销率口径。
+    </p>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">风险硬红线</h2>
+    <p class="modal__text">命中以下任一项，风险等级直接判定为红，且总览顶部会强制展示不可折叠的警示条：</p>
+    <ul id="redlines" style="font-size:13px;color:var(--c-text-2)"></ul>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">风险规则清单</h2>
+    <p class="modal__text">风险雷点由确定性规则引擎按阈值扫描得出，模型只负责解释「为什么这是问题」，不能自行新增雷点。</p>
+    <div id="rules-list"></div>
+  </section>
+
+  <section class="card">
+    <h2 style="margin:0 0 8px;font-size:16px">风险阈值（可配置）</h2>
+    <div class="table-scroll"><table class="data" id="thresholds"></table></div>
+  </section>
+
+  <footer class="footer">
+    <b>免责声明</b><br>
+    <span id="disclaimer-text"></span>
+  </footer>
+</main>
+
+<script src="js/common.js"></script>
+<script src="js/rules.js"></script>
+</body>
+</html>
