@@ -40,6 +40,22 @@ router.get('/hot', async (req, res) => {
   res.json({ ok: true, data: r.data || [], source: r.source, degraded: Boolean(r.degraded) });
 });
 
+/* ========================== 大盘指数 ========================== */
+router.get('/market', async (req, res) => {
+  try {
+    const r = await datasource.marketOverview();
+    res.json({
+      ok: true,
+      data: (r.data && r.data.indexes) || [],
+      source: r.source,
+      degraded: Boolean(r.degraded || r.mocked),
+    });
+  } catch (e) {
+    logger.warn('大盘指数获取失败', { error: e.message });
+    res.json({ ok: true, data: [], error: '大盘指数暂不可用' });
+  }
+});
+
 /* =========================== 行情 =========================== */
 router.get('/quote/:symbol', async (req, res) => {
   const symbol = normalizeSymbol(req.params.symbol);

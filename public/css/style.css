@@ -126,6 +126,24 @@ button, .btn, .tap {
   min-height: 44px;
 }
 
+/* 明暗主题切换按钮（自适应深浅两色，不依赖霓虹增强块） */
+.theme-toggle {
+  width: 40px;
+  height: 40px;
+  min-width: 40px;
+  border: 1px solid var(--c-border-strong);
+  border-radius: 999px;
+  background: var(--c-surface);
+  color: var(--c-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  transition: border-color 0.15s, transform 0.12s, box-shadow 0.2s;
+}
+.theme-toggle:hover { border-color: var(--c-brand); box-shadow: 0 0 10px rgba(0, 234, 255, 0.25); }
+.theme-toggle:active { transform: scale(0.92); }
+
 /* ============================ 搜索 ============================ */
 .hero {
   padding: 24px 0 8px;
@@ -298,6 +316,46 @@ button, .btn, .tap {
 .up { color: var(--c-up); }
 .down { color: var(--c-down); }
 .flat { color: var(--c-text-2); }
+
+/* ========================== 大盘指数 ========================== */
+.market-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+.market-card {
+  background: var(--c-surface);
+  border: 1px solid var(--c-border);
+  border-left: 3px solid var(--c-border-strong);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  text-align: left;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.market-card.up { border-left-color: var(--c-up); }
+.market-card.down { border-left-color: var(--c-down); }
+.market-card.flat { border-left-color: var(--c-text-3); }
+.market-card__name { font-size: 13px; font-weight: 600; color: var(--c-text); }
+.market-card__point {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.25;
+  color: inherit;
+}
+.market-card__chg {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.market-card__chg::before { font-size: 11px; }
+.market-card.up .market-card__chg::before { content: '▲'; }
+.market-card.down .market-card__chg::before { content: '▼'; }
+.market-card.flat .market-card__chg::before { content: '—'; }
 
 .card {
   background: var(--c-surface);
@@ -859,6 +917,7 @@ table.data tr.self td:first-child { background: var(--c-brand-weak); }
   :root { --sp: 16px; }
   .hero h1 { font-size: 26px; }
   .hot-grid { grid-template-columns: repeat(3, 1fr); }
+  .market-grid { grid-template-columns: repeat(3, 1fr); }
 }
 
 /* =========================================================
@@ -870,6 +929,7 @@ table.data tr.self td:first-child { background: var(--c-brand-weak); }
   .prosCons { grid-template-columns: 1fr 1fr; }
   .findings { grid-template-columns: repeat(2, 1fr); }
   .hot-grid { grid-template-columns: repeat(4, 1fr); }
+  .market-grid { grid-template-columns: repeat(6, 1fr); }
   .chart { height: 300px; }
   .clamp { -webkit-line-clamp: unset; overflow: visible; display: block; }
   .clamp-toggle { display: none; }
@@ -986,8 +1046,9 @@ table.data tr.self td:first-child { background: var(--c-brand-weak); }
 }
 
 /* =========================================================
-   赛博朋克增强（默认风格）
+   赛博朋克增强（仅非浅色模式生效；浅色模式 data-theme='light' 时整体关闭）
    ========================================================= */
+:root:not([data-theme='light']) {
 
 /* 标题 / 编号：科技等宽 + 霓虹辉光 */
 .hero h1,
@@ -1158,5 +1219,44 @@ a { color: var(--c-brand); text-shadow: 0 0 8px rgba(0, 234, 255, 0.3); }
 ::-webkit-scrollbar-thumb {
   background: linear-gradient(var(--c-brand), var(--c-brand-2));
   border-radius: 6px;
+}
+
+/* 大盘指数卡片：霓虹边框 + 数字辉光 */
+.market-card { border-color: rgba(0, 234, 255, 0.18) !important; }
+.market-card.up { border-left-color: var(--c-up) !important; }
+.market-card.down { border-left-color: var(--c-down) !important; }
+.market-card__name { color: #fff; text-shadow: 0 0 12px rgba(0, 234, 255, 0.30); }
+.market-card__point,
+.market-card__chg { text-shadow: 0 0 12px currentColor; }
+
+} /* ===== 结束：赛博朋克增强（仅非浅色模式） ===== */
+
+/* =========================================================
+   浅色模式覆盖（data-theme='light' 时生效）
+   关闭霓虹增强后，回到干净的浅色界面
+   ========================================================= */
+:root[data-theme='light'] {
+  color-scheme: light;
+  --c-bg: #f4f6fa;
+  --c-surface: #ffffff;
+  --c-surface-2: #eef2f7;
+  --c-border: #e3e8ef;
+  --c-border-strong: #c7d0dd;
+  --c-text: #131720;
+  --c-text-2: #5b6573;
+  --c-text-3: #8a93a3;
+  --c-brand: #1f5eff;
+  --c-brand-2: #ff2e9a;
+  --c-brand-weak: #e8f0ff;
+  --c-up: #e0342b;
+  --c-down: #12a06a;
+  --c-warn: #e8912a;
+  --c-risk-red: #e0342b;
+  --c-risk-yellow: #e8912a;
+  --c-risk-green: #12a06a;
+}
+:root[data-theme='light'] body {
+  background-image: none;
+  background-color: var(--c-bg);
 }
 

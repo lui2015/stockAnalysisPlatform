@@ -8,6 +8,15 @@
 <meta name="description" content="输入股票名称或代码，按「总览 / 是不是一门好生意 / 是不是个好价格 / 风险排雷」四个角度获得结构化数据解读。内容由 AI 生成，不构成投资建议。">
 <title>股票分析平台 · 四个角度看懂一只股票</title>
 <link rel="stylesheet" href="css/style.css">
+<script>
+  // 首屏渲染前应用主题，避免明暗切换闪烁
+  (function () {
+    try {
+      var t = localStorage.getItem('theme'); // 'light' | 'dark' | null(跟随当前赛博朋克默认)
+      if (t === 'light') document.documentElement.setAttribute('data-theme', 'light');
+    } catch (e) {}
+  })();
+</script>
 </head>
 <body>
 
@@ -17,6 +26,9 @@
     <span class="topbar__spacer"></span>
     <a class="topbar__link" href="rules.html">评分口径</a>
     <a class="topbar__link" href="#recent-reports">历史报告</a>
+    <button class="theme-toggle" id="theme-toggle" type="button" aria-label="切换明暗主题" title="切换明暗主题">
+      <span class="theme-toggle__icon" aria-hidden="true">🌙</span>
+    </button>
   </div>
 </header>
 
@@ -63,6 +75,18 @@
       <button class="clamp-toggle" id="btn-recent-clear" type="button" style="margin-left:auto">清除</button>
     </div>
     <div class="chips" id="recent-list"></div>
+  </section>
+
+  <section class="market" id="market-section">
+    <div class="section-title">大盘指数<span id="market-note" style="font-weight:400;color:var(--c-text-3)"></span></div>
+    <div class="market-grid" id="market-list">
+      <div class="market-card"><div class="skeleton w60"></div><div class="skeleton w40"></div></div>
+      <div class="market-card"><div class="skeleton w60"></div><div class="skeleton w40"></div></div>
+      <div class="market-card"><div class="skeleton w60"></div><div class="skeleton w40"></div></div>
+      <div class="market-card"><div class="skeleton w60"></div><div class="skeleton w40"></div></div>
+      <div class="market-card"><div class="skeleton w60"></div><div class="skeleton w40"></div></div>
+      <div class="market-card"><div class="skeleton w60"></div><div class="skeleton w40"></div></div>
+    </div>
   </section>
 
   <section>

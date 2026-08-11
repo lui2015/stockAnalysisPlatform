@@ -108,6 +108,10 @@ async function hotStocks(limit = 12) {
   return pick('hotStocks', [limit], { label: '热门股票' });
 }
 
+async function marketOverview() {
+  return pick('marketOverview', [], { label: '大盘与指数' });
+}
+
 /**
  * 一次性拉取分析所需的全部数据
  * @param {string} symbol 形如 600519.SH
@@ -200,4 +204,4 @@ async function healthProbe() {
   };
 }
 
-module.exports = { MODE, search, hotStocks, fetchBundle, healthProbe, DEFAULT_PRIORITY };
+module.exports = { MODE, search, hotStocks, marketOverview, fetchBundle, healthProbe, DEFAULT_PRIORITY };

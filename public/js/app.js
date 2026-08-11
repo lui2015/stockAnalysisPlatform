@@ -202,6 +202,55 @@
     }
   }
 
+  /* ---------------- 大盘指数 ---------------- */
+  async function loadMarket() {
+    const box = $('#market-list');
+    const note = $('#market-note');
+    try {
+      const res = await api('market');
+      clear(box);
+      const data = res.data || [];
+      if (!data.length) {
+        box.appendChild(el('div', { class: 'suggest__empty', text: '大盘指数暂不可用' }));
+        return;
+      }
+      if (res.degraded) note.textContent = '（演示数据）';
+      data.forEach(function (it) {
+        const cls = dirClass(it.changePct);
+        const card = el('div', { class: 'market-card ' + cls, attrs: { role: 'group', 'aria-label': it.name } }, [
+          el('div', { class: 'market-card__name', text: it.name }),
+          U.isNum(it.point)
+            ? el('div', { class: 'market-card__point', text: num(it.point) })
+            : el('div', { class: 'market-card__point', text: '—' }),
+          el('div', { class: 'market-card__chg', text: pct(it.changePct) }),
+        ]);
+        box.appendChild(card);
+      });
+    } catch (e) {
+      clear(box);
+      box.appendChild(el('div', { class: 'suggest__empty', text: '大盘指数暂不可用' }));
+    }
+  }
+
+  /* ---------------- 明暗主题切换 ---------------- */
+  function initTheme() {
+    const btn = $('#theme-toggle');
+    if (!btn) return;
+    const icon = btn.querySelector('.theme-toggle__icon');
+    function sync() {
+      const isLight = document.documentElement.getAttribute('data-theme') === 'light';
+      icon.textContent = isLight ? '🌙' : '☀️';
+    }
+    btn.addEventListener('click', function () {
+      const cur = document.documentElement.getAttribute('data-theme');
+      const next = cur === 'light' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', next);
+      try { localStorage.setItem('theme', next); } catch (e) {}
+      sync();
+    });
+    sync();
+  }
+
   /* ---------------- 最近报告 ---------------- */
   async function loadReports() {
     const box = $('#reports-list');
@@ -229,5 +278,7 @@
   }
 
   loadHot();
+  loadMarket();
   loadReports();
+  initTheme();
 })();

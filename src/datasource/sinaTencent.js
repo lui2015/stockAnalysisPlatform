@@ -160,6 +160,9 @@ const INDEX_CODES = [
   { tencent: 'sh000001', name: '上证指数' },
   { tencent: 'sz399001', name: '深证成指' },
   { tencent: 'sz399006', name: '创业板指' },
+  { tencent: 'sh000300', name: '沪深300' },
+  { tencent: 'sh000688', name: '科创50' },
+  { tencent: 'sh000016', name: '上证50' },
 ];
 
 async function marketOverview() {
