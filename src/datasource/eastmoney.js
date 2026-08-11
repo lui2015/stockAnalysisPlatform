@@ -25,30 +25,93 @@ function fail(error) {
 const REFERER = { Referer: 'https://quote.eastmoney.com/' };
 
 /* ============================搜索 ============================ */
+/**
+ * 东方财富股票搜索。
+ *
+ * 注意：searchapi.eastmoney.com 对 Node.js fetch 会返回 JSONP 社区搜索结果
+ * （passportWeb 用户列表）而非 QuotationCodeTable 股票数据，疑似 TLS fingerprint 检测。
+ * 因此本函数采用双策略：
+ *   1) 先尝试 push2 的 clist 接口做模糊搜索（按名称过滤）
+ *   2) 若无结果再尝试 searchapi（部分环境可能正常）
+ *   3) 均失败则返回空数组，由上层 datasource.search 兜底到本地字典
+ */
 async function search(query, limit = 8) {
+  try {
+    // 策略1：push2 clist 接口（按名称模糊过滤）
+    const items = await _searchViaClist(query, limit);
+    if (items.length > 0) return ok(items);
+
+    // 策略2：searchapi suggest 接口（部分环境可用）
+    const items2 = await _searchViaSuggest(query, limit);
+    if (items2.length > 0) return ok(items2);
+  } catch (e) {
+    logger.warn('eastmoney search 异常', { query, error: e.message });
+  }
+  return ok([]);
+}
+
+/** push2 clist 模糊搜索：通过 f14(名称) like 过滤 */
+async function _searchViaClist(query, limit = 8) {
+  try {
+    const url =
+      'https://push2.eastmoney.com/api/qt/clist/get' +
+      `?pn=1&pz=${limit}&po=1&np=1&fltt=2&invt=2&fid=f3&fs=m:0+t:6,m:0+t:80,m:1+t:2,m:1+t:23,m:0+t:81+s:2048` +
+      `&fields=f12,f14,f15,f16,f17,f18,f20,f21` +
+      `&filter=(f14%20like%20%22${encodeURIComponent(query)}%22)`;
+    const json = await safeGetJson(url, { headers: REFERER });
+    const diff = json?.data?.diff || [];
+    if (!diff.length) return [];
+    return diff
+      .slice(0, limit)
+      .map((r) => {
+        const code = String(r.f12 || '');
+        const name = r.f14;
+        let symbol, market;
+        if (/^\d{6}$/.test(code)) {
+          symbol = `${code}.${code.startsWith('6') || code.startsWith('9') ? 'SH' : 'SZ'}`;
+          market = marketLabel(code);
+        } else {
+          symbol = `${code}.SZ`;
+          market = 'A股';
+        }
+        return { code, symbol, name, market, isST: /ST/i.test(name) };
+      });
+  } catch (_) {
+    return [];
+  }
+}
+
+/** searchapi suggest 接口（兼容：若返回 JSONP 社区格式则忽略） */
+async function _searchViaSuggest(query, limit = 8) {
   try {
     const url =
       'https://searchapi.eastmoney.com/api/suggest/get' +
       `?input=${encodeURIComponent(query)}&type=14&token=D43BF722C8E33BDC906FB84D85E326E8&count=${limit}`;
-    const json = await cache.wrap(`search:${query}:${limit}`, cache.TTL.SEARCH, () =>
-      safeGetJson(url, { headers: REFERER })
-    );
+    const json = await safeGetJson(url, { headers: REFERER });
+    // 仅接受 QuotationCodeTable 格式（股票代码数据）
     const rows = json?.QuotationCodeTable?.Data || [];
-    const items = rows
-      // 仅保留 A 股（Classify: AStock），排除基金、债券、港美股
-      .filter((r) => ['AStock', 'AStockST'].includes(r.Classify) || /^(0|3|6|8|4|9)\d{5}$/.test(r.Code))
-      .filter((r) => /^\d{6}$/.test(r.Code))
+    if (!rows.length) return [];
+    return rows
+      .filter((r) => ['AStock', 'AStockST', 'HKStock', 'HKSTOCK', 'USStock', 'USASTOCK'].includes(r.Classify))
       .slice(0, limit)
-      .map((r) => ({
-        code: r.Code,
-        symbol: `${r.Code}.${r.MktNum === '1' ? 'SH' : r.MktNum === '0' ? 'SZ' : 'SH'}`,
-        name: r.Name,
-        market: marketLabel(r.Code),
-        isST: /ST/i.test(r.Name || '') || r.Classify === 'AStockST',
-      }));
-    return ok(items);
-  } catch (e) {
-    return fail(e);
+      .map((r) => {
+        const code = r.Code;
+        const name = r.Name;
+        let symbol, market;
+        if (/^\d{6}$/.test(code)) {
+          symbol = `${code}.${r.MktNum === '1' ? 'SH' : r.MktNum === '0' ? 'SZ' : 'SH'}`;
+          market = marketLabel(code);
+        } else if (/^\d{5}$/.test(code)) {
+          symbol = `${code}.HK`;
+          market = '港股';
+        } else {
+          symbol = `${String(code).toUpperCase()}.US`;
+          market = '美股';
+        }
+        return { code, symbol, name, market, isST: /ST/i.test(name) };
+      });
+  } catch (_) {
+    return [];
   }
 }
 
@@ -242,6 +305,7 @@ async function balanceSheet(symbol) {
 
 /* ========================== 资金流向 ========================== */
 async function fundFlow(symbol, limit = 20) {
+  // 主路径：push2（可能被 TLS 限制）
   try {
     const secid = toSecid(symbol);
     const url =
@@ -251,22 +315,48 @@ async function fundFlow(symbol, limit = 20) {
       safeGetJson(url, { headers: REFERER })
     );
     const lines = json?.data?.klines || [];
-    if (!lines.length) throw new Error('资金流数据为空');
-    const data = lines.map((s) => {
-      const p = s.split(',');
-      return {
-        date: p[0],
-        mainNet: toNum(p[1]), // 主力净流入（元）
-        smallNet: toNum(p[2]),
-        mediumNet: toNum(p[3]),
-        largeNet: toNum(p[4]),
-        superNet: toNum(p[5]),
-      };
-    });
-    return ok(data);
-  } catch (e) {
-    return fail(e);
-  }
+    if (lines.length) {
+      return ok(lines.map((s) => {
+        const p = s.split(',');
+        return {
+          date: p[0],
+          mainNet: toNum(p[1]),
+          smallNet: toNum(p[2]),
+          mediumNet: toNum(p[3]),
+          largeNet: toNum(p[4]),
+          superNet: toNum(p[5]),
+        };
+      }));
+    }
+  } catch (e) { logger.warn('push2 fundFlow 失败，尝试备选', { symbol, error: e.message }); }
+
+  // 备选：datacenter 龙虎榜（仅返回上榜日的资金数据）
+  try {
+    const code = codeOf(symbol);
+    const dcUrl =
+      'https://datacenter-web.eastmoney.com/api/data/v1/get' +
+      `?sortColumns=TRADE_DATE&sortTypes=-1&pageSize=${Math.min(limit, 10)}&pageNumber=1` +
+      `&reportName=RPT_DAILYBILLBOARD_DETAILSNEW&columns=ALL` +
+      `&filter=(SECURITY_CODE="${code}")`;
+    const json = await cache.wrap(`flowDc:${code}`, cache.TTL.FUNDFLOW, () =>
+      safeGetJson(dcUrl, { headers: { Referer: 'https://data.eastmoney.com/' } })
+    );
+    const rows = json?.result?.data || [];
+    if (rows.length) {
+      logger.info('fundFlow 使用龙虎榜备选数据', { symbol, count: rows.length });
+      return ok(rows.map((r) => ({
+        date: (r.TRADE_DATE || '').slice(0, 10),
+        mainNet: toNum(r.BUY_AMOUNT) - toNum(r.SELL_AMOUNT), // 机构净买入估算
+        buyAmount: toNum(r.BUY_AMOUNT),
+        sellAmount: toNum(r.SELL_AMOUNT),
+        billAmount: toNum(r.BILLBOARD_DEAL_AMT),
+        explain: r.EXPLAIN || '',
+        isBillboard: true,
+      })));
+    }
+  } catch (e2) { logger.warn('datacenter fundFlow 也失败', { symbol, error: e2.message }); }
+
+  return fail('资金流数据暂不可用（push2 被限制且无龙虎榜记录）');
 }
 
 /* =========================== 公告 =========================== */
@@ -299,6 +389,7 @@ const INDEXES = [
 ];
 
 async function marketOverview() {
+  // 主路径：push2（可能被 TLS 限制）
   try {
     const results = await Promise.all(
       INDEXES.map(async (idx) => {
@@ -317,15 +408,23 @@ async function marketOverview() {
         };
       })
     );
-    // 上证指数近一年走势用于判断大盘趋势
-    const hist = await kline('000001.SH', { klt: 101, limit: 250 });
-    return ok({
-      indexes: results.filter((r) => r.point !== null),
-      shIndexBars: hist.ok ? hist.data : null,
-    });
-  } catch (e) {
-    return fail(e);
-  }
+    if (results.some((r) => r.point !== null)) {
+      const hist = await kline('000001.SH', { klt: 101, limit: 250 });
+      return ok({
+        indexes: results.filter((r) => r.point !== null),
+        shIndexBars: hist.ok ? hist.data : null,
+      });
+    }
+  } catch (e) { logger.warn('push2 marketOverview 失败', { error: e.message }); }
+
+  // 备选：委托给 sinaTencent（qt.gtimg.cn 可用）
+  try {
+    logger.info('marketOverview fallback 到 sinaTencent');
+    const { marketOverview: stMarket } = require('./sinaTencent');
+    return await stMarket();
+  } catch (e2) { logger.warn('sinaTencent marketOverview 也失败', { error: e2.message }); }
+
+  return fail('大盘指数数据暂不可用');
 }
 
 /* ========================== 同业列表 ========================== */

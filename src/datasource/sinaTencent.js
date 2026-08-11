@@ -23,10 +23,13 @@ function fail(error) {
   return { ok: false, data: null, source: SOURCE, error: String(error?.message || error) };
 }
 
-/** 腾讯代码：sh600519 / sz000001 */
+/** 腾讯代码：sh600519 / sz000001 / hk00700 / usAAPL */
 function tencentCode(symbolOrCode) {
   const code = codeOf(symbolOrCode);
-  return `${marketOf(code) === 1 ? 'sh' : 'sz'}${code}`;
+  const m = marketOf(code);
+  if (m === 200) return `us${code}`;   // 美股
+  if (m === 100) return `hk${code}`;   // 港股
+  return `${m === 1 ? 'sh' : 'sz'}${code}`;
 }
 
 /** 新浪代码同腾讯 */
@@ -156,38 +159,68 @@ async function kline(symbol, { klt = 101, limit = 250 } = {}) {
 }
 
 /* ========================= 大盘与指数 ========================= */
-const INDEX_CODES = [
-  { tencent: 'sh000001', name: '上证指数' },
-  { tencent: 'sz399001', name: '深证成指' },
-  { tencent: 'sz399006', name: '创业板指' },
-  { tencent: 'sh000300', name: '沪深300' },
-  { tencent: 'sh000688', name: '科创50' },
-  { tencent: 'sh000016', name: '上证50' },
-];
+const MARKET_INDEXES = {
+  A股: [
+    { tencent: 'sh000001', name: '上证指数' },
+    { tencent: 'sz399001', name: '深证成指' },
+    { tencent: 'sz399006', name: '创业板指' },
+    { tencent: 'sh000300', name: '沪深300' },
+    { tencent: 'sh000688', name: '科创50' },
+    { tencent: 'sh000016', name: '上证50' },
+  ],
+  港股: [
+    { tencent: 'hkHSI', name: '恒生指数' },
+    { tencent: 'hkHSTECH', name: '恒生科技' },
+    { tencent: 'hkHSCEI', name: '国企指数' },
+  ],
+  美股: [
+    { tencent: 'usDJI', name: '道琼斯' },
+    { tencent: 'usIXIC', name: '纳斯达克' },
+    { tencent: 'usINX', name: '标普500' },
+  ],
+};
+
+/** 将分类对象展平为 [{tencent,name,category}] 列表 */
+function flattenIndexes() {
+  const list = [];
+  for (const [cat, items] of Object.entries(MARKET_INDEXES)) {
+    for (const item of items) list.push({ ...item, category: cat });
+  }
+  return list;
+}
 
 async function marketOverview() {
   try {
-    const url = `https://qt.gtimg.cn/q=${INDEX_CODES.map((i) => i.tencent).join(',')}`;
+    const flat = flattenIndexes();
+    const url = `https://qt.gtimg.cn/q=${flat.map((i) => i.tencent).join(',')}`;
     const text = await cache.wrap('sidx', cache.TTL.INDEX, () =>
       safeGetTextEncoded(url, 'gbk', { headers: TENCENT_HEADERS })
     );
-    const indexes = [];
-    text.split(';').forEach((line, i) => {
+    // 按类别聚合
+    const groups = {};
+    for (const cat of Object.keys(MARKET_INDEXES)) groups[cat] = [];
+    let idx = 0;
+    text.split(';').forEach((line) => {
       const m = line.match(/="([^"]*)"/);
       if (!m) return;
       const f = m[1].split('~');
       if (f.length < 40) return;
-      indexes.push({
-        name: f[1] || INDEX_CODES[i]?.name,
+      const meta = flat[idx];
+      if (!meta) return;
+      const cat = meta.category || 'A股';
+      groups[cat].push({
+        name: f[1] || meta.name,
         point: toNum(f[3]),
         changePct: toNum(f[32]),
         amount: toNum(f[37]) !== null ? toNum(f[37]) * 1e4 : null,
+        code: f[2],
       });
+      idx++;
     });
 
     const hist = await kline('000001.SH', { klt: 101, limit: 250 });
-    if (!indexes.length && !hist.ok) throw new Error('指数数据为空');
-    return ok({ indexes, shIndexBars: hist.ok ? hist.data : null });
+    if (Object.values(groups).every(g => g.length === 0) && !hist.ok) throw new Error('指数数据为空');
+    return ok({ groups, shIndexBars: hist.ok ? hist.data : null });
   } catch (e) {
     return fail(e);
   }

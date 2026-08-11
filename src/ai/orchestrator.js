@@ -71,18 +71,21 @@ function tagFor(kind, score) {
 async function runSection({ key, slice, buildPrompt, normalize, fallbackFn, symbol }) {
   const started = Date.now();
   const usage = { promptTokens: 0, outputTokens: 0, calls: 0 };
+  const SECTION_TIMEOUT = config.analyze.sectionTimeoutMs || 50000;
 
   if (config.ai.enabled && !client.budgetExceeded()) {
     const maxAttempt = 1 + Math.max(0, config.ai.maxRetry);
     for (let attempt = 1; attempt <= maxAttempt; attempt += 1) {
       try {
-        const { system, user } = buildPrompt(slice);
-        const res = await client.chatJson({ system, user });
+        const result = await Promise.race([
+          _callModel({ buildPrompt, slice }),
+          new Promise((_, reject) => setTimeout(() => reject(new Error('板块调用超时（兜底）')), SECTION_TIMEOUT)),
+        ]);
         usage.calls += 1;
-        usage.promptTokens += res.usage.promptTokens || 0;
-        usage.outputTokens += res.usage.outputTokens || 0;
+        usage.promptTokens += result.usage.promptTokens || 0;
+        usage.outputTokens += result.usage.outputTokens || 0;
 
-        const parsed = validate.extractJson(res.content);
+        const parsed = validate.extractJson(result.content);
         const normalized = normalize(parsed);
 
         // 数字回校验：丢弃无法在事实中核验的结论
@@ -117,6 +120,13 @@ async function runSection({ key, slice, buildPrompt, normalize, fallbackFn, symb
     complianceHits: safe.hitCount,
     degradedReason: config.ai.enabled ? '模型调用失败或超时，已降级为规则版' : '未配置模型密钥，本次使用规则版分析',
   };
+}
+
+/** 单次模型调用封装 */
+async function _callModel({ buildPrompt, slice }) {
+  const { system, user } = buildPrompt(slice);
+  const res = await client.chatJson({ system, user });
+  return { content: res.content, usage: res.usage };
 }
 
 /** 合并「好生意 / 好价格」板块：计算层分数 + 模型文案 */

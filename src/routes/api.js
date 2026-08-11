@@ -16,8 +16,57 @@ const orchestrator = require('../ai/orchestrator');
 const client = require('../ai/client');
 const { RULES, CATEGORY_LABELS } = require('../risk/engine');
 const { thresholds } = require('../config/riskRules');
+const htmlReportService = require('../services/htmlReport');
+const path = require('path');
+const fs = require('fs');
 
 const router = express.Router();
+
+/* ============================ 自选（watchlist） ============================ */
+router.get('/watchlist', (req, res) => {
+  try {
+    if (req.query.symbol) {
+      // 查询单只是否已加自选
+      const symbol = normalizeSymbol(req.query.symbol);
+      const watched = db.watchCheck(symbol);
+      return res.json({ ok: true, watched });
+    }
+    // 返回全部自选列表
+    const list = db.watchList();
+    res.json({ ok: true, data: list.map((r) => ({ symbol: r.symbol, name: r.name, addedAt: r.added_at })) });
+  } catch (e) {
+    logger.error('watchlist查询失败', { error: e.message });
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+router.post('/watchlist', (req, res) => {
+  try {
+    const { symbol, name } = req.body;
+    if (!symbol) return res.status(400).json({ ok: false, error: '缺少symbol' });
+    const sym = normalizeSymbol(symbol);
+    db.watchAdd(sym, name || '');
+    logger.info('自选添加', { symbol: sym, name });
+    res.json({ ok: true, added: true });
+  } catch (e) {
+    logger.error('watchlist添加失败', { error: e.message });
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
+
+router.delete('/watchlist', (req, res) => {
+  try {
+    const { symbol } = req.body;
+    if (!symbol) return res.status(400).json({ ok: false, error: '缺少symbol' });
+    const sym = normalizeSymbol(symbol);
+    db.watchRemove(sym);
+    logger.info('自选移除', { symbol: sym });
+    res.json({ ok: true, removed: true });
+  } catch (e) {
+    logger.error('watchlist移除失败', { error: e.message });
+    res.status(500).json({ ok: false, error: e.message });
+  }
+});
 
 /* ============================ 搜索 ============================ */
 router.get('/search', async (req, res) => {
@@ -44,15 +93,18 @@ router.get('/hot', async (req, res) => {
 router.get('/market', async (req, res) => {
   try {
     const r = await datasource.marketOverview();
+    const groups = (r.data && r.data.groups) || {};
+    // 兼容旧格式：若后端仍返回扁平数组则包装
+    const flat = (r.data && r.data.indexes) || null;
     res.json({
       ok: true,
-      data: (r.data && r.data.indexes) || [],
+      data: Object.keys(groups).length > 0 ? groups : (flat ? { A股: flat } : {}),
       source: r.source,
       degraded: Boolean(r.degraded || r.mocked),
     });
   } catch (e) {
     logger.warn('大盘指数获取失败', { error: e.message });
-    res.json({ ok: true, data: [], error: '大盘指数暂不可用' });
+    res.json({ ok: true, data: {}, error: '大盘指数暂不可用' });
   }
 });
 
@@ -268,6 +320,44 @@ router.get('/health', async (req, res) => {
     today: stats,
     quota: { perMinute: config.rateLimit.perMinute, perDay: config.rateLimit.perDay },
   });
+});
+
+/* ============================ HTML 深度报告 ============================ */
+
+/**
+ * POST /api/report/:id/generate-html
+ * 基于已有分析报告，生成完整的 HTML 深度分析报告（含四派圆桌、5年估值中位图等）
+ */
+router.post('/report/:id/generate-html', async (req, res) => {
+  // 独立限流：每分钟2次，每天10次
+  const rl = rateLimit.check(req);
+  if (!rl.allowed) return res.status(429).json({ ok: false, error: rl.reason });
+  const id = String(req.params.id || '').trim();
+  if (!/^[A-Za-z0-9_-]{6,64}$/.test(id)) return res.status(400).json({ ok: false, error: '无效的报告 ID' });
+
+  try {
+    rateLimit.consume(req);
+    const result = await htmlReportService.generateHtmlReport(id);
+    res.json({ ok: true, url: result.url });
+  } catch (e) {
+    logger.error('生成HTML报告失败', { id, error: e.message });
+    res.status(500).json({ ok: false, error: e.message || '生成报告失败' });
+  }
+});
+
+/**
+ * GET /reports/html/:filename
+ * 提供生成的 HTML 报告文件
+ */
+router.get('/reports/html/:filename', (req, res) => {
+  const filename = req.params.filename;
+  // 安全校验：只允许字母数字、下划线、连字符和点
+  if (!/^[A-Za-z0-9_.-]+\.html$/.test(filename)) return res.status(400).send('Invalid filename');
+  
+  const filePath = path.join(htmlReportService.REPORTS_DIR, filename);
+  if (!fs.existsSync(filePath)) return res.status(404).send('Report not found');
+  
+  res.type('html').sendFile(filePath);
 });
 
 module.exports = router;

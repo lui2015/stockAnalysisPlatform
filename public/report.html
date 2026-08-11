@@ -24,8 +24,10 @@
       <div class="sb__chg" id="sb-chg"></div>
     </div>
     <div class="sb__actions">
-      <button class="btn-ghost" id="btn-copy" type="button">复制总览</button>
-      <button class="btn-ghost" id="btn-share" type="button">分享</button>
+      <button class="btn-watch" id="btn-watch" type="button" title="点击加入自选" aria-pressed="false">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+        <span id="watchText">加自选</span>
+      </button>
       <button class="btn-primary" id="btn-reanalyze" type="button">重新分析</button>
     </div>
   </div>
@@ -60,10 +62,13 @@
       <section class="block" id="block-overview">
         <div class="block__head">
           <span class="block__num">01</span>
-          <div style="min-width:0">
+          <div style="min-width:0;flex:1">
             <div class="block__title">总览</div>
             <div class="block__sub" id="overview-sub">等待三个详情板块完成后生成…</div>
           </div>
+          <button class="btn-detail-report" id="btn-detail-report" type="button" title="生成完整深度分析报告（含四派圆桌讨论）">
+            查看更多 →
+          </button>
         </div>
         <div class="block__body" id="overview-body">
           <div class="skeleton w80"></div>
@@ -156,8 +161,10 @@
 
 <!-- 移动端底部固定操作栏（安全区内） -->
 <div class="actionbar" id="actionbar">
-  <button class="btn-ghost" id="btn-copy-m" type="button">复制总览</button>
-  <button class="btn-ghost" id="btn-share-m" type="button">分享</button>
+  <button class="btn-watch" id="btn-watch-m" type="button" title="点击加入自选" aria-pressed="false">
+    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
+    <span id="watchText-m">加自选</span>
+  </button>
   <button class="btn-primary" id="btn-reanalyze-m" type="button">重新分析</button>
 </div>
 

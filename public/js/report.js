@@ -622,49 +622,142 @@
   /* ================= 操作按钮 ================= */
 
   function setupActions() {
-    function copyOverview() {
-      if (!overviewTextForCopy) return toast('总览尚未生成');
-      const done = function () { toast('已复制总览文本'); };
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(overviewTextForCopy).then(done).catch(function () { fallbackCopy(); });
-      } else fallbackCopy();
+    // ---- 自选功能 ----
+    var _isWatched = null;
+    var _pending = false;   // 请求进行中标志，防止重复点击导致状态翻转错乱
 
-      function fallbackCopy() {
-        const ta = document.createElement('textarea');
-        ta.value = overviewTextForCopy;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        try { document.execCommand('copy'); done(); } catch (e) { toast('复制失败，请手动选择文本'); }
-        document.body.removeChild(ta);
-      }
+    // 当前标的与名称：优先用已加载的报告，其次用 URL 参数与页面标题
+    function getSymbol() {
+      return (currentReport && currentReport.symbol) || symbolParam || '';
+    }
+    function getName() {
+      if (currentReport && currentReport.name) return currentReport.name;
+      var n = $('#sb-name');
+      return (n && n.textContent) || getSymbol();
     }
 
-    function share() {
-      if (!currentReport) return toast('报告尚未生成完成');
-      const url = location.origin + location.pathname.replace(/report\.html$/, '') + 'report.html?id=' + currentReport.id;
-      if (navigator.share) {
-        navigator.share({ title: currentReport.name + ' 分析报告', text: currentReport.overview.oneLiner, url: url })
-          .catch(function () { /* 用户取消 */ });
-        return;
-      }
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(url).then(function () { toast('分享链接已复制'); });
-      } else {
-        toast(url);
-      }
+    function checkWatchlist() {
+      var sym = getSymbol();
+      if (!sym) return; // 快照模式下报告未加载完时跳过，加载后会再次同步
+      api('watchlist?symbol=' + encodeURIComponent(sym))
+        .then(function (d) { _isWatched = !!d.watched; updateWatchBtn(); })
+        .catch(function () {});
+    }
+    // 供报告加载完成后回调同步按钮状态
+    window.__syncWatchBtn = checkWatchlist;
+
+    window.toggleWatchlist = function () {
+      if (_pending) return;                       // 请求进行中，忽略重复点击
+      var sym = getSymbol();
+      if (!sym) return toast('缺少标的信息');
+      if (_isWatched === null) return;            // 初始状态未知，避免误操作
+
+      _pending = true;
+      var next = !_isWatched;
+      _isWatched = next;
+      updateWatchBtn();                           // 乐观更新：点击即刻反馈
+      setBtnLoading(true);
+      bounceStar();
+
+      api('watchlist', {
+        method: next ? 'POST' : 'DELETE',
+        body: { symbol: sym, name: getName() },
+      })
+        .then(function () {
+          toast(next ? '已加入自选' : '已移出自选');
+        })
+        .catch(function (e) {
+          _isWatched = !next;                     // 失败回滚
+          updateWatchBtn();
+          toast('操作失败：' + (e.message || '请稍后重试'));
+        })
+        .then(function () {
+          _pending = false;
+          setBtnLoading(false);
+        });
+    };
+
+    /** 加载态：仅置灰禁用，不改文案（文案已乐观更新） */
+    function setBtnLoading(loading) {
+      eachWatchBtn(function (btn) {
+        btn.classList.toggle('loading', !!loading);
+        btn.disabled = !!loading;
+      });
     }
 
+    /** 星星弹跳反馈 */
+    function bounceStar() {
+      eachWatchBtn(function (btn) {
+        var svg = btn.querySelector('svg');
+        if (!svg) return;
+        svg.classList.remove('bounce');
+        void svg.offsetWidth;                     // 强制重排以重启动画
+        svg.classList.add('bounce');
+      });
+    }
+
+    function eachWatchBtn(fn) {
+      ['btn-watch', 'btn-watch-m'].forEach(function (id) {
+        var btn = document.getElementById(id);
+        if (btn) fn(btn);
+      });
+    }
+
+    function updateWatchBtn() {
+      var txt = _isWatched ? '已加自选' : '加自选';
+      for (var _i2 = 0, _arr2 = ['watchText', 'watchText-m']; _i2 < _arr2.length; _i2++) {
+        var el = document.getElementById(_arr2[_i2]);
+        if (el) { el.textContent = txt; el.style.opacity = '1'; }
+      }
+      eachWatchBtn(function (btn) {
+        btn.classList.toggle('watched', !!_isWatched);
+        btn.setAttribute('title', _isWatched ? '点击移出自选' : '点击加入自选');
+        btn.setAttribute('aria-pressed', _isWatched ? 'true' : 'false');
+        var svg = btn.querySelector('svg');
+        if (svg) svg.setAttribute('fill', _isWatched ? 'currentColor' : 'none');
+      });
+    }
+
+    // ---- 重新分析 ----
     function reanalyze() {
-      const symbol = (currentReport && currentReport.symbol) || symbolParam;
+      var symbol = (currentReport && currentReport.symbol) || symbolParam;
       if (!symbol) return toast('缺少标的信息');
       location.href = 'report.html?symbol=' + encodeURIComponent(symbol) + '&depth=' + ((currentReport && currentReport.depth) || depthParam) + '&t=' + Date.now();
     }
 
-    ['#btn-copy', '#btn-copy-m'].forEach(function (s) { const n = $(s); if (n) n.addEventListener('click', copyOverview); });
-    ['#btn-share', '#btn-share-m'].forEach(function (s) { const n = $(s); if (n) n.addEventListener('click', share); });
-    ['#btn-reanalyze', '#btn-reanalyze-m'].forEach(function (s) { const n = $(s); if (n) n.addEventListener('click', reanalyze); });
+    // 绑定事件
+    ['#btn-watch', '#btn-watch-m'].forEach(function (s) { var n = $(s); if (n) n.addEventListener('click', toggleWatchlist); });
+    ['#btn-reanalyze', '#btn-reanalyze-m'].forEach(function (s) { var n = $(s); if (n) n.addEventListener('click', reanalyze); });
+
+    // 页面加载后查询自选状态
+    checkWatchlist();
+
+    // 查看更多 - 生成深度 HTML 报告
+    var btnDetail = $('#btn-detail-report');
+    if (btnDetail) btnDetail.addEventListener('click', function () {
+      if (!currentReport || !currentReport.id) return toast('报告信息不完整，请稍后再试');
+      var btn = this;
+      if (btn.disabled) return;
+      btn.disabled = true;
+      btn.classList.add('loading');
+      btn.textContent = '生成中…';
+
+      api('report/' + encodeURIComponent(currentReport.id) + '/generate-html', { method: 'POST' })
+        .then(function (r) {
+          if (!r.ok) throw new Error(r.error || '生成失败');
+          // 在新标签页打开生成的 HTML 报告（兼容子路径部署）
+          var basePath = location.pathname.replace(/\/[^/]*$/, '/');
+          window.open(basePath + 'api/' + r.url, '_blank');
+        })
+        .catch(function (e) {
+          toast(e.message || '生成深度报告失败，请稍后重试');
+        })
+        .finally(function () {
+          btn.disabled = false;
+          btn.classList.remove('loading');
+          btn.textContent = '查看更多 →';
+        });
+    });
   }
 
   /* ================= 渲染完整报告（快照模式） ================= */
@@ -679,6 +772,8 @@
     });
     renderOverview(report.overview);
     renderFooter(report);
+    // 报告就绪后再同步自选按钮（此时 symbol 一定可用）
+    if (typeof window.__syncWatchBtn === 'function') window.__syncWatchBtn();
   }
 
   /* ================= 流式分析（新分析模式） ================= */
@@ -826,7 +921,8 @@
 
   /* ================= 启动 ================= */
   setupNav();
-  setupActions();
+  // 操作按钮初始化失败不应阻断主分析流程
+  try { setupActions(); } catch (e) { console.error('操作按钮初始化失败', e); }
 
   if (reportIdParam) {
     setProgress(50, '正在加载报告快照…');

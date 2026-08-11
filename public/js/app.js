@@ -48,7 +48,7 @@
           el('div', { text: '没有找到「' + keyword + '」' }),
           el('div', {
             style: { marginTop: '6px', fontSize: '12px' },
-            text: '请检查：代码是否为 6 位数字 · 是否为基金或指数（暂不支持）· 是否在 A 股范围内',
+            text: '支持 A 股（6位数字）、港股（如 00700/腾讯控股）、美股（如 AAPL/苹果）',
           }),
         ])
       );
@@ -176,10 +176,98 @@
   });
   renderRecent();
 
-  /* ---------------- 热门股票 ---------------- */
+  /* ---------------- 自选侧拉抽屉 ---------------- */
+  var drawer = $('#watchlist-drawer');
+  var drawerBody = $('#drawer-body');
+  var drawerClose = $('#drawer-close');
+
+  function openDrawer() {
+    drawer.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    loadDrawerList();
+  }
+  function closeDrawer() {
+    drawer.style.display = 'none';
+    document.body.style.overflow = '';
+  }
+
+  $('#btn-open-watchlist').addEventListener('click', openDrawer);
+  drawerClose.addEventListener('click', closeDrawer);
+  drawer.addEventListener('click', function (e) {
+    if (e.target === drawer) closeDrawer();
+  });
+  // ESC 关闭
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && drawer.style.display !== 'none') closeDrawer();
+  });
+
+  async function loadDrawerList() {
+    clear(drawerBody);
+    drawerBody.innerHTML = '<p class="drawer-empty">加载中...</p>';
+    try {
+      var res = await api('watchlist');
+      clear(drawerBody);
+      if (!res.ok || !res.data.length) {
+        drawerBody.innerHTML = '<p class="drawer-empty">暂无自选股票<br><small style="color:var(--c-text-3)">在详情页点击「加自选」添加</small></p>';
+        return;
+      }
+      res.data.forEach(function (it) {
+        var item = el('div', { class: 'drawer-item' });
+        item.appendChild(el('span', { class: 'drawer-item__name', text: it.name || it.symbol }));
+        item.appendChild(el('span', { class: 'drawer-item__code', text: it.symbol }));
+        // 删除按钮
+        var delBtn = el('button', { class: 'drawer-item__del', attrs: { type: 'button' }, text: '\u00D7' });
+        delBtn.addEventListener('click', function (e) { e.stopPropagation(); removeWatchItem(it.symbol, item); });
+        item.appendChild(delBtn);
+        // 点击跳转分析
+        item.addEventListener('click', function () { go({ symbol: it.symbol, name: it.name }); closeDrawer(); });
+        drawerBody.appendChild(item);
+      });
+    } catch (_) {
+      drawerBody.innerHTML = '<p class="drawer-empty">加载失败，请重试</p>';
+    }
+  }
+
+  async function removeWatchItem(symbol, itemEl) {
+    try {
+      await fetch('/api/watchlist', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ symbol: symbol }),
+      });
+      if (itemEl && itemEl.parentNode) {
+        itemEl.style.opacity = '0'; itemEl.style.transform = 'translateX(20px)';
+        setTimeout(function () { if (itemEl.parentNode) itemEl.parentNode.removeChild(itemEl); }, 200);
+      }
+      // 同步更新页面内自选区域
+      loadWatchlist();
+    } catch (_) {}
+  }
+
+  /* ---------------- 热门股票（有自选优先展示自选） ---------------- */
   async function loadHot() {
     const box = $('#hot-list');
+    const titleEl = document.querySelector('#hot-list').closest('section').querySelector('.section-title');
     try {
+      // 1) 先尝试加载自选
+      var watchRes = await api('watchlist');
+      if (watchRes.ok && watchRes.data && watchRes.data.length > 0) {
+        // 有自选 → 展示自选
+        if (titleEl) titleEl.innerHTML = '我的自选<span id="hot-note" style="font-weight:400;color:var(--c-text-3)"></span>';
+        clear(box);
+        watchRes.data.forEach(function (it) {
+          const btn = el('button', { class: 'hot-item tap', attrs: { type: 'button' } }, [
+            el('div', { class: 'hot-item__name', text: it.name || it.symbol }),
+            el('div', { class: 'hot-item__code', text: it.symbol }),
+          ]);
+          btn.addEventListener('click', function () { go({ symbol: it.symbol, name: it.name }); });
+          box.appendChild(btn);
+        });
+        return;
+      }
+
+      // 2) 无自选 → 加载热门
+      if (titleEl) titleEl.innerHTML = '热门股票<span id="hot-note" style="font-weight:400;color:var(--c-text-3)"></span>';
       const res = await api('hot?limit=12');
       clear(box);
       if (res.degraded) $('#hot-note').textContent = '（演示数据）';
@@ -202,34 +290,73 @@
     }
   }
 
-  /* ---------------- 大盘指数 ---------------- */
-  async function loadMarket() {
-    const box = $('#market-list');
-    const note = $('#market-note');
+  /* ---------------- 大盘指数（A股/港股/美股 三组 + 自动刷新） ---------------- */
+  const MARKET_REFRESH_MS = 30000; // 30s 自动刷新
+  let marketTimer = null;
+  let marketSeq = 0;
+
+  function fmtTime() {
+    const d = new Date();
+    return ('0' + d.getHours()).slice(-2) + ':' + ('0' + d.getMinutes()).slice(-2) + ':' + ('0' + d.getSeconds()).slice(-2);
+  }
+
+  function renderMarketCard(it) {
+    const cls = dirClass(it.changePct);
+    return el('div', { class: 'market-card ' + cls, attrs: { role: 'group', 'aria-label': it.name } }, [
+      el('div', { class: 'market-card__name', text: it.name }),
+      U.isNum(it.point)
+        ? el('div', { class: 'market-card__point', text: num(it.point) })
+        : el('div', { class: 'market-card__point', text: '—' }),
+      el('div', { class: 'market-card__chg', text: pct(it.changePct) }),
+    ]);
+  }
+
+  async function loadMarket(silent) {
+    var seq = ++marketSeq;
+    var box = $('#market-list');
+    var note = $('#market-note');
+    var hint = $('#market-refresh-hint');
+    var timeEl = $('#market-time');
+
+    if (!silent) {
+      hint.style.display = '';
+    }
     try {
-      const res = await api('market');
+      var res = await api('market');
+      if (seq !== marketSeq) return; // 丢弃过期响应
       clear(box);
-      const data = res.data || [];
-      if (!data.length) {
+      note.style.display = 'none';
+
+      // data 格式：{ A股: [...], 港股: [...], 美股: [...] }
+      var groups = res.data || {};
+      var keys = Object.keys(groups);
+      if (!keys.length) {
         box.appendChild(el('div', { class: 'suggest__empty', text: '大盘指数暂不可用' }));
         return;
       }
-      if (res.degraded) note.textContent = '（演示数据）';
-      data.forEach(function (it) {
-        const cls = dirClass(it.changePct);
-        const card = el('div', { class: 'market-card ' + cls, attrs: { role: 'group', 'aria-label': it.name } }, [
-          el('div', { class: 'market-card__name', text: it.name }),
-          U.isNum(it.point)
-            ? el('div', { class: 'market-card__point', text: num(it.point) })
-            : el('div', { class: 'market-card__point', text: '—' }),
-          el('div', { class: 'market-card__chg', text: pct(it.changePct) }),
-        ]);
-        box.appendChild(card);
+
+      keys.forEach(function (cat) {
+        box.appendChild(el('div', { class: 'market-group-title', text: cat }));
+        var grid = el('div', { class: 'market-grid' });
+        (groups[cat] || []).forEach(function (it) {
+          grid.appendChild(renderMarketCard(it));
+        });
+        box.appendChild(grid);
       });
+
+      if (res.degraded) { note.textContent = '（演示数据）'; note.style.display = ''; }
+      timeEl.textContent = fmtTime();
     } catch (e) {
+      if (seq !== marketSeq) return;
       clear(box);
       box.appendChild(el('div', { class: 'suggest__empty', text: '大盘指数暂不可用' }));
     }
+    hint.style.display = 'none';
+  }
+
+  function startMarketRefresh() {
+    clearInterval(marketTimer);
+    marketTimer = setInterval(function () { loadMarket(true); }, MARKET_REFRESH_MS);
   }
 
   /* ---------------- 明暗主题切换 ---------------- */
@@ -281,4 +408,5 @@
   loadMarket();
   loadReports();
   initTheme();
+  startMarketRefresh();
 })();

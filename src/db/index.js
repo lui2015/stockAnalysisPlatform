@@ -92,6 +92,25 @@ function createSqliteImpl() {
      FROM analysis_log WHERE substr(created_at,1,10) = ?`
   );
 
+  // ---- 自选表（watchlist） ----
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS watchlist (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      symbol TEXT NOT NULL,
+      name TEXT NOT NULL DEFAULT '',
+      added_at INTEGER NOT NULL DEFAULT (unixepoch()),
+      UNIQUE(symbol)
+    )
+  `);
+  const stmtWatchAdd = db.prepare(
+    'INSERT OR IGNORE INTO watchlist (symbol, name, added_at) VALUES (@symbol, @name, unixepoch())'
+  );
+  const stmtWatchRemove = db.prepare('DELETE FROM watchlist WHERE symbol = ?');
+  const stmtWatchCheck = db.prepare('SELECT id FROM watchlist WHERE symbol = ? LIMIT 1');
+  const stmtWatchList = db.prepare(
+    'SELECT symbol, name, added_at FROM watchlist ORDER BY added_at DESC'
+  );
+
   return {
     kind: 'sqlite',
     saveReport(report) {
@@ -162,6 +181,21 @@ function createSqliteImpl() {
         modelCalls: r.model_calls || 0,
         tokens: r.tokens || 0,
       };
+    },
+    // ---- 自选 CRUD ----
+    watchAdd(symbol, name) {
+      stmtWatchAdd.run({ symbol, name: name || '' });
+      return true;
+    },
+    watchRemove(symbol) {
+      stmtWatchRemove.run(symbol);
+      return true;
+    },
+    watchCheck(symbol) {
+      return !!stmtWatchCheck.get(symbol);
+    },
+    watchList() {
+      return stmtWatchList.all();
     },
   };
 }
