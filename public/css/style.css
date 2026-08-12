@@ -614,6 +614,39 @@ button, .btn, .tap {
 .mod ul { margin: 0 0 6px; padding-left: 18px; }
 .mod li { font-size: 13px; margin-bottom: 3px; color: var(--c-text-2); }
 
+/* 财务分析「查看更多」按钮 */
+.btn-financial-detail {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+  padding: 5px 12px;
+  font-size: 12px;
+  color: var(--c-brand);
+  background: rgba(0, 234, 255, 0.06);
+  border: 1px solid rgba(0, 234, 255, 0.2);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: all .2s ease;
+}
+.btn-financial-detail:hover {
+  background: rgba(0, 234, 255, 0.14);
+  border-color: rgba(0, 234, 255, 0.45);
+}
+.btn-financial-detail:active { transform: scale(0.96); }
+.btn-financial-detail svg { flex-shrink: 0; }
+/* 生成中：按钮内小转圈，禁止重复点击 */
+.btn-financial-detail.loading { opacity: .75; cursor: default; pointer-events: none; }
+.btn-financial-detail:disabled { cursor: default; }
+.btn-spinner {
+  width: 12px; height: 12px; flex-shrink: 0;
+  border: 2px solid rgba(0, 234, 255, 0.25);
+  border-top-color: var(--c-brand);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
 /* 依据折叠 */
 details.evi { margin-top: 4px; }
 details.evi > summary {
@@ -1437,6 +1470,12 @@ a { color: var(--c-brand); text-shadow: 0 0 8px rgba(0, 234, 255, 0.3); }
 }
 .drawer-item:hover .drawer-item__del { opacity: 1; }
 .drawer-item__del:hover { color: #e0342b; background: rgba(224,52,43,.08); }
+.drawer-item__quote {
+  font-size: 13px; font-weight: 600; flex-shrink: 0; margin-right: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.drawer-item__quote.up { color: #e0342b; }
+.drawer-item__quote.down { color: #00a870; }
 @keyframes fadeIn { from{opacity:0} to{opacity:1} }
 @keyframes slideInRight { from{transform:translateX(100%)} to{transform:translateX(0)} }
 

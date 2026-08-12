@@ -17,6 +17,7 @@ const client = require('../ai/client');
 const { RULES, CATEGORY_LABELS } = require('../risk/engine');
 const { thresholds } = require('../config/riskRules');
 const htmlReportService = require('../services/htmlReport');
+const financialReportService = require('../services/financialReport');
 const path = require('path');
 const fs = require('fs');
 
@@ -357,6 +358,48 @@ router.get('/reports/html/:filename', (req, res) => {
   const filePath = path.join(htmlReportService.REPORTS_DIR, filename);
   if (!fs.existsSync(filePath)) return res.status(404).send('Report not found');
   
+  res.type('html').sendFile(filePath);
+});
+
+/* ============================ 财务分析深度报告 ============================ */
+
+/**
+ * POST /api/financial-report
+ * 生成财务分析深度报告（基于 STOCK-FINANCIAL-REPORT-ANALYSIS-SKILL）
+ * Body: { symbol, name? }  →  { ok, url }
+ */
+router.post('/financial-report', async (req, res) => {
+  const rl = rateLimit.check(req);
+  if (!rl.allowed) return res.status(429).json({ ok: false, error: rl.reason });
+
+  const raw = String(req.body?.symbol || '');
+  const code = raw.replace(/\.(SH|SZ)$/i, '');
+  if (!/^\d{6}$/.test(code)) {
+    return res.status(400).json({ ok: false, error: '财务深度报告目前仅支持 A 股（6 位代码）' });
+  }
+
+  try {
+    rateLimit.consume(req);
+    const result = financialReportService.generateFinancialReport({ symbol: code, name: req.body?.name });
+    res.json({ ok: true, url: result.url });
+  } catch (e) {
+    logger.error('生成财务报告失败', { symbol: code, error: e.message });
+    res.status(500).json({ ok: false, error: e.message || '生成财务报告失败' });
+  }
+});
+
+/**
+ * GET /api/reports/financial/:filename
+ * 提供生成的财务分析报告文件
+ */
+router.get('/reports/financial/:filename', (req, res) => {
+  const filename = req.params.filename;
+  // 只允许字母数字、下划线、连字符与点，防目录穿越
+  if (!/^[A-Za-z0-9_-]+\.html$/.test(filename)) return res.status(400).send('Invalid filename');
+
+  const filePath = path.join(financialReportService.REPORTS_DIR, filename);
+  if (!fs.existsSync(filePath)) return res.status(404).send('Report not found');
+
   res.type('html').sendFile(filePath);
 });
 

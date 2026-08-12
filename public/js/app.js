@@ -213,8 +213,12 @@
       }
       res.data.forEach(function (it) {
         var item = el('div', { class: 'drawer-item' });
-        item.appendChild(el('span', { class: 'drawer-item__name', text: it.name || it.symbol }));
-        item.appendChild(el('span', { class: 'drawer-item__code', text: it.symbol }));
+        var left = el('div', { style: { flex: 1, minWidth: 0 } });
+        left.appendChild(el('span', { class: 'drawer-item__name', text: it.name || it.symbol }));
+        left.appendChild(el('span', { class: 'drawer-item__code', text: it.symbol }));
+        var quoteEl = el('span', { class: 'drawer-item__quote', text: '…' });
+        item.appendChild(left);
+        item.appendChild(quoteEl);
         // 删除按钮
         var delBtn = el('button', { class: 'drawer-item__del', attrs: { type: 'button' }, text: '\u00D7' });
         delBtn.addEventListener('click', function (e) { e.stopPropagation(); removeWatchItem(it.symbol, item); });
@@ -222,6 +226,8 @@
         // 点击跳转分析
         item.addEventListener('click', function () { go({ symbol: it.symbol, name: it.name }); closeDrawer(); });
         drawerBody.appendChild(item);
+        // 异步加载行情
+        loadDrawerQuote(it.symbol, quoteEl);
       });
     } catch (_) {
       drawerBody.innerHTML = '<p class="drawer-empty">加载失败，请重试</p>';
@@ -244,6 +250,37 @@
     } catch (_) {}
   }
 
+  /* ---------------- 自选股票实时行情 ---------------- */
+  async function loadWatchQuote(symbol, priceEl, pctEl) {
+    try {
+      var q = await api('quote/' + symbol);
+      if (q.ok && q.data) {
+        var d = q.data;
+        priceEl.textContent = num(d.price);
+        priceEl.className = 'hot-item__price ' + dirClass(d.changePct);
+        pctEl.textContent = pct(d.changePct);
+        pctEl.className = 'hot-item__code ' + dirClass(d.changePct);
+      } else {
+        priceEl.textContent = '—';
+        pctEl.textContent = '—';
+      }
+    } catch (_) {
+      priceEl.textContent = '—';
+      pctEl.textContent = '—';
+    }
+  }
+
+  async function loadDrawerQuote(symbol, el) {
+    try {
+      var q = await api('quote/' + symbol);
+      if (q.ok && q.data) {
+        var d = q.data, c = d.changePct;
+        el.textContent = num(d.price) + '  ' + pct(c);
+        el.className = 'drawer-item__quote ' + (c > 0 ? 'up' : c < 0 ? 'down' : '');
+      } else { el.textContent = '—'; }
+    } catch (_) { el.textContent = '—'; }
+  }
+
   /* ---------------- 热门股票（有自选优先展示自选） ---------------- */
   async function loadHot() {
     const box = $('#hot-list');
@@ -252,16 +289,22 @@
       // 1) 先尝试加载自选
       var watchRes = await api('watchlist');
       if (watchRes.ok && watchRes.data && watchRes.data.length > 0) {
-        // 有自选 → 展示自选
+        // 有自选 → 展示自选（含实时行情）
         if (titleEl) titleEl.innerHTML = '我的自选<span id="hot-note" style="font-weight:400;color:var(--c-text-3)"></span>';
         clear(box);
         watchRes.data.forEach(function (it) {
+          var priceEl = el('div', { class: 'hot-item__price', text: '…' });
+          var pctEl = el('div', { class: 'hot-item__code', text: '…' });
           const btn = el('button', { class: 'hot-item tap', attrs: { type: 'button' } }, [
             el('div', { class: 'hot-item__name', text: it.name || it.symbol }),
             el('div', { class: 'hot-item__code', text: it.symbol }),
+            priceEl,
+            pctEl,
           ]);
           btn.addEventListener('click', function () { go({ symbol: it.symbol, name: it.name }); });
           box.appendChild(btn);
+          // 异步加载行情
+          loadWatchQuote(it.symbol, priceEl, pctEl);
         });
         return;
       }

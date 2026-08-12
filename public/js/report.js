@@ -65,7 +65,58 @@
     if (m.note) card.appendChild(el('div', { style: { fontSize: '11px', color: 'var(--c-text-3)' }, text: m.note }));
     const evi = evidenceBlock(m.evidence, m.missing);
     if (evi) card.appendChild(evi);
+    /* 财务分析模块：追加「查看更多」按钮 */
+    if ((m.key === 'financial' || /财务/.test(m.title)) && !unavailable && isNum(m.score)) {
+      card.appendChild(financialDetailBtn());
+    }
     return card;
+  }
+
+  /** 财务分析「查看更多」按钮 */
+  var BTN_FIN_HTML = '<span>查看更多</span> <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M12 5l7 7-7 7"/></svg>';
+  function financialDetailBtn() {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'btn-financial-detail';
+    btn.title = '生成财务分析与风险排雷报告（七模型 + 13 类财务红旗）';
+    btn.innerHTML = BTN_FIN_HTML;
+    btn.addEventListener('click', function () { openFinancialReport(btn); });
+    return btn;
+  }
+
+  var _financialPending = false;
+  /** 生成财务深度报告：按钮内转圈，完成后新标签页打开（与总览「查看更多」一致） */
+  function openFinancialReport(btn) {
+    if (_financialPending) return;
+    var sym = getSymbol();
+    if (!sym) return toast('缺少标的信息，请稍后重试');
+    if (!/^\d{6}(\.(SH|SZ))?$/i.test(sym)) return toast('财务深度报告目前仅支持 A 股');
+
+    _financialPending = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.classList.add('loading');
+      btn.innerHTML = '<span class="btn-spinner"></span><span>生成中…</span>';
+    }
+
+    api('financial-report', { method: 'POST', body: { symbol: sym, name: getName() } })
+      .then(function (d) {
+        if (!d.ok || !d.url) throw new Error(d.error || '生成失败');
+        // 兼容子路径部署：基于当前页面目录拼接
+        var basePath = location.pathname.replace(/\/[^/]*$/, '/');
+        window.open(basePath + 'api/' + d.url, '_blank');
+      })
+      .catch(function (e) {
+        toast(e.message || '财务报告生成失败，请稍后重试');
+      })
+      .then(function () {
+        _financialPending = false;
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove('loading');
+          btn.innerHTML = BTN_FIN_HTML;
+        }
+      });
   }
 
   function prosConsBlock(strengths, weaknesses) {
@@ -628,8 +679,10 @@
 
     // 当前标的与名称：优先用已加载的报告，其次用 URL 参数与页面标题
     function getSymbol() {
-      return (currentReport && currentReport.symbol) || symbolParam || '';
+      if (currentReport) return currentReport.symbol || currentReport.code || symbolParam || '';
+      return symbolParam || '';
     }
+    window.getSymbol = getSymbol;   // 供页面内其他模块（财务报告按钮等）读取当前标的
     function getName() {
       if (currentReport && currentReport.name) return currentReport.name;
       var n = $('#sb-name');

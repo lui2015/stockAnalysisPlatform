@@ -4,3 +4,7 @@ data/
 .DS_Store
 *.log
 npm-debug.log*
+
+# 克隆来的第三方 skill 仓库（含嵌套 .git，不纳入跟踪）
+# 部署时请手动克隆：git clone https://github.com/lui2015/STOCK-FINANCIAL-REPORT-ANALYSIS-SKILL.git vendor/STOCK-FINANCIAL-REPORT-ANALYSIS-SKILL
+vendor/STOCK-FINANCIAL-REPORT-ANALYSIS-SKILL/
