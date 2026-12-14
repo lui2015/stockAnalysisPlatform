@@ -16,6 +16,7 @@ const db = require('../db');
 const { chatJson } = require('../ai/client');
 const logger = require('../utils/logger');
 const config = require('../config');
+const { uploadToCos } = require('./cosUpload');
 
 const eastmoney = require('../datasource/eastmoney');
 const sinaTencent = require('../datasource/sinaTencent');
@@ -826,7 +827,8 @@ async function generateHtmlReport(reportId) {
   fs.writeFileSync(filePath, htmlContent, 'utf-8');
 
   logger.info('HTML深度报告已生成', { reportId, symbol, filename, size: htmlContent.length });
-  return { url: `reports/html/${filename}`, filePath };
+  const cosUrl = uploadToCos(`stockanalysis/reports/html/${filename}`, Buffer.from(htmlContent, 'utf8'));
+  return { url: cosUrl || `reports/html/${filename}`, filePath };
 }
 
 module.exports = { generateHtmlReport, REPORTS_DIR };

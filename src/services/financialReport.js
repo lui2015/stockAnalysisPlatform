@@ -17,6 +17,7 @@ const os = require('os');
 const { execFileSync } = require('child_process');
 const config = require('../config');
 const logger = require('../utils/logger');
+const { uploadToCos } = require('./cosUpload');
 
 const SKILL_DIR = path.resolve(__dirname, '../../vendor/STOCK-FINANCIAL-REPORT-ANALYSIS-SKILL');
 const SCRIPTS = path.join(SKILL_DIR, 'scripts');
@@ -75,7 +76,11 @@ function generateFinancialReport(params) {
     if (!fs.existsSync(filePath)) throw new Error('报告渲染失败');
 
     logger.info('财务报告已生成', { symbol, filename, size: fs.statSync(filePath).size });
-    return { url: 'reports/financial/' + filename, filePath };
+    const cosUrl = uploadToCos(
+      `stockanalysis/reports/financial/${filename}`,
+      fs.readFileSync(filePath)
+    );
+    return { url: cosUrl || 'reports/financial/' + filename, filePath };
   } finally {
     cleanup([tmpFetch, tmpAnalysis]);
   }
